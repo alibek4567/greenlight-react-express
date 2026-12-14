@@ -1,19 +1,7 @@
 // apps/api/test/movies.test.ts
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { createApp } from "../src/app.js";
-import { loadConfig } from "../src/config.js";
-
-const app = createApp(loadConfig({ NODE_ENV: "test" }));
-
-describe("GET /v1/movies/:id", () => {
-  it("wraps the movie in an envelope", async () => {
-    const res = await request(app).get("/v1/movies/123");
-
-    expect(res.status).toBe(200);
-    expect(res.body.movie).toMatchObject({ id: 123, title: "Casablanca" });
-  });
-});
+import { fakeMovieModel, testApp } from "./helpers.js";
 
 const moana = {
   title: "Moana",
@@ -22,12 +10,37 @@ const moana = {
   genres: ["animation", "adventure"],
 };
 
-describe("POST /v1/movies", () => {
-  it("accepts a valid movie", async () => {
-    const res = await request(app).post("/v1/movies").send(moana);
+describe("GET /v1/movies/:id", () => {
+  it("returns a saved movie", async () => {
+    const movies = fakeMovieModel();
+    const saved = await movies.insert(moana);
+
+    const res = await request(testApp(movies)).get(`/v1/movies/${saved.id}`);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ input: moana });
+    expect(res.body).toEqual({ movie: saved });
+  });
+
+  it("returns 404 for a movie that doesn't exist", async () => {
+    const res = await request(testApp()).get("/v1/movies/123");
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "the requested resource could not be found" });
+  });
+});
+
+describe("POST /v1/movies", () => {
+  const app = testApp();
+
+  it("saves a valid movie", async () => {
+    const res = await request(app).post("/v1/movies").send(moana);
+
+    expect(res.status).toBe(201);
+    expect(res.headers.location).toBe(`/v1/movies/${res.body.movie.id}`);
+    expect(res.body).toEqual({ movie: { ...moana, id: 1, version: 1 } });
+
+    const saved = await request(app).get(res.headers.location!);
+    expect(saved.body).toEqual(res.body);
   });
 
   it("returns 422 with one message per field", async () => {
@@ -73,5 +86,20 @@ describe("POST /v1/movies", () => {
 
     expect(res.status).toBe(413);
     expect(res.body).toEqual({ error: "body is too large" });
+  });
+
+  it("hides database errors", async () => {
+    const broken = fakeMovieModel();
+    broken.insert = async () => {
+      throw new Error("connect ECONNREFUSED 127.0.0.1:5432");
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await request(testApp(broken)).post("/v1/movies").send(moana);
+
+    expect(res.status).toBe(500);
+    expect(res.text).not.toContain("ECONNREFUSED");
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });

@@ -1,28 +1,27 @@
 import type { RequestHandler } from "express";
 import { readIdParam } from "../params.js";
-import { MovieInputSchema, type Movie } from "@greenlight/shared";
+import { MovieInputSchema } from "@greenlight/shared";
 import { validate } from "../validate.js";
+import type { MovieModel } from "../models/movies.js";
+import { notFound } from "../errors.js";
 
-export function showMovieHandler(): RequestHandler {
-    return (req, res) => {
+export function showMovieHandler(movies: MovieModel): RequestHandler {
+    return async (req, res) => {
         const id = readIdParam(req);
 
-        // Placeholder
-        const movie: Movie = {
-            id,
-            title: "Casablanca",
-            year: 1942,
-            runtime: 102,
-            genres: ["drama", "romance", "war"],
-            version: 1,
-        }
+       const movie = await movies.get(id);
+       if(!movie) throw notFound();
+        
         res.json({movie});
     }
 }
 
-export function createMovieHandler(): RequestHandler {
-    return (req, res) => {
+export function createMovieHandler(movies: MovieModel): RequestHandler {
+    return async (req, res) => {
         const input = validate(MovieInputSchema, req.body);
-        res.json({input});
+        
+        const movie = await movies.insert(input);
+
+        res.status(201).location(`/v1/movies/${movie.id}`).json({ movie });
     }
 }

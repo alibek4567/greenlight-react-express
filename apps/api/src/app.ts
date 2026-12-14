@@ -4,13 +4,14 @@ import { healthcheckHandler } from "./handlers/healthcheck.js";
 import { errorHandler, methodNotAllowed, notFOundHandleer } from "./middleware/errors.js";
 import { jsonBody } from "./middleware/json-body.js";
 import { createMovieHandler, showMovieHandler } from "./handlers/movies.js";
+import type { Models } from "./models/index.js";
 
-export function createApp(config: Config) {
+export function createApp(config: Config, models: Models) {
     const app = express();
 
     app.route("/v1/healthcheck").get(healthcheckHandler(config)).all(methodNotAllowed("GET", "HEAD"));
-    app.route("/v1/movies").post(jsonBody, createMovieHandler()).all(methodNotAllowed("POST"))
-    app.route("/v1/movies/:id").get(showMovieHandler()).all(methodNotAllowed("GET", "HEAD"));
+    app.route("/v1/movies").post(jsonBody, createMovieHandler(models.movies)).all(methodNotAllowed("POST"))
+    app.route("/v1/movies/:id").get(showMovieHandler(models.movies)).all(methodNotAllowed("GET", "HEAD"));
 
     app.use(notFOundHandleer);
     app.use(errorHandler);

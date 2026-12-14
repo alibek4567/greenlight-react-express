@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadConfig } from "../src/config";
-import { createApp } from "../src/app";
 import express from "express";
 import request from "supertest";
 import { errorHandler } from "../src/middleware/errors";
+import { testApp } from "./helpers";
 
-const app = createApp(loadConfig({NODE_ENV: "test"}));
+const app = testApp();
 
 afterEach(() => {
     vi.restoreAllMocks();

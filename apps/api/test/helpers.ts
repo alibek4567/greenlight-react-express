@@ -18,6 +18,15 @@ export function fakeMovieModel(): MovieModel {
     async get(id) {
       return movies.get(id);
     },
+    async update(movie) {
+      if(movies.get(movie.id)?.version !== movie.version) return undefined;
+      const updated = { ...movie, version: movie.version + 1 };
+      movies.set(movie.id, updated);
+      return updated;
+    },
+    async delete(id) {
+      return movies.delete(id)
+    }
   };
 }
 

@@ -5,8 +5,9 @@ export async function openDB(config: Config["db"]): Promise<pg.Pool> {
     const pool = new pg.Pool({
         connectionString: config.url,
         max: config.maxConns,
-        idleTimeoutMillis: config.idleTimeouts,
+        idleTimeoutMillis: config.idleTimeoutMs,
         connectionTimeoutMillis: 5_000,
+        statement_timeout: 3_000,
     })
 
     pool.on("error", (err) => {

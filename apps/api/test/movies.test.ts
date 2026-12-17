@@ -103,3 +103,100 @@ describe("POST /v1/movies", () => {
     log.mockRestore();
   });
 });
+
+describe("PATCH /v1/movies/:id", () => {
+  it("changes only the fields it gets", async () => {
+    const movies = fakeMovieModel();
+    const saved = await movies.insert(moana);
+    const app = testApp(movies);
+
+    const res = await request(app).patch(`/v1/movies/${saved.id}`).send({ runtime: 108 });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ movie: { ...saved, runtime: 108, version: 2 } });
+
+    const reread = await request(app).get(`/v1/movies/${saved.id}`);
+    expect(reread.body).toEqual(res.body);
+  });
+
+  it("checks the fields with the same rules", async () => {
+    const movies = fakeMovieModel();
+    const saved = await movies.insert(moana);
+
+    const res = await request(testApp(movies))
+      .patch(`/v1/movies/${saved.id}`)
+      .send({ year: null, version: 5 });
+
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({
+      error: { year: "must be a whole number", version: "is not a known field" },
+    });
+  });
+
+  it("returns 404 for a movie that doesn't exist", async () => {
+    const res = await request(testApp()).patch("/v1/movies/123").send({ runtime: 108 });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 409 when X-Expected-Version is out of date", async () => {
+    const movies = fakeMovieModel();
+    const saved = await movies.insert(moana);
+    const app = testApp(movies);
+    const patch = () =>
+      request(app)
+        .patch(`/v1/movies/${saved.id}`)
+        .set("X-Expected-Version", "1")
+        .send({ runtime: 108 });
+
+    expect((await patch()).status).toBe(200);
+
+    const res = await patch();
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: "unable to update the record due to an edit conflict, please try again",
+    });
+  });
+
+  it("returns 409 when someone else saves first", async () => {
+    const movies = fakeMovieModel();
+    const saved = await movies.insert(moana);
+
+    // Another request saves the movie just after this one reads it.
+    const read = movies.get;
+    movies.get = async (id) => {
+      const movie = await read(id);
+      await movies.update({ ...movie!, title: "Moana (2016)" });
+      return movie;
+    };
+
+    const res = await request(testApp(movies))
+      .patch(`/v1/movies/${saved.id}`)
+      .send({ runtime: 108 });
+
+    expect(res.status).toBe(409);
+    expect(await read(saved.id)).toMatchObject({ title: "Moana (2016)", runtime: 107 });
+  });
+});
+
+describe("DELETE /v1/movies/:id", () => {
+  it("deletes a movie once", async () => {
+    const movies = fakeMovieModel();
+    const saved = await movies.insert(moana);
+    const app = testApp(movies);
+
+    const res = await request(app).delete(`/v1/movies/${saved.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: "movie successfully deleted" });
+
+    expect((await request(app).get(`/v1/movies/${saved.id}`)).status).toBe(404);
+    expect((await request(app).delete(`/v1/movies/${saved.id}`)).status).toBe(404);
+  });
+
+  it("lists the new methods in Allow", async () => {
+    const res = await request(testApp()).put("/v1/movies/1").send(moana);
+
+    expect(res.status).toBe(405);
+    expect(res.headers.allow).toBe("GET, HEAD, PATCH, DELETE");
+  });
+});

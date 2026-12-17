@@ -23,3 +23,7 @@ export class ValidationError extends HttpError {
         this.fields = fields;
     }
 }
+
+export function editConflict(): HttpError {
+    return new HttpError(409, "unable to update the record due to an edit conflict, please try again")
+}

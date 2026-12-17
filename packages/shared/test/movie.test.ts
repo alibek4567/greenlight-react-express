@@ -1,6 +1,6 @@
 // packages/shared/test/movie.test.ts
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MovieInputSchema } from "../src/movie.js";
+import { MovieInputSchema, MovieUpdateSchema } from "../src/movie.js";
 
 const valid = { title: "Moana", year: 2016, runtime: 107, genres: ["animation"] };
 
@@ -41,3 +41,20 @@ describe("MovieInputSchema", () => {
     expect(firstError({ year: 2031 })).toBe("must not be in the future");
   });
 });
+
+describe("MovieUpdateSchema", () => {
+  it("accepts any subject of the fields", () => {
+    expect(MovieUpdateSchema.parse({ runtime: 100})).toEqual({ runtime: 100 });
+    expect(MovieUpdateSchema.parse({})).toEqual({});
+  })
+
+  it.each([
+    ["a blank title", { title: " "}, "must not be blank"],
+    ["a null year", { year: null }, "must be a whole number"],
+    ["a new id", { id: 7 }, `Unrecognized key: "id"`],
+  ])("rejects %s", (_name, change, message) => {
+    const result = MovieUpdateSchema.safeParse(change);
+
+    expect(result.error?.issues[0]?.message).toBe(message)
+  })
+})

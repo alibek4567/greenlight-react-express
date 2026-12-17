@@ -17,3 +17,14 @@ export type Movie = MovieInput & {
     id: number;
     version: number;
 }
+
+const { shape } = MovieInputSchema;
+
+export const MovieUpdateSchema = z.strictObject({
+    title: shape.title.exactOptional(),
+    year: shape.year.exactOptional(),
+    runtime: shape.runtime.exactOptional(),
+    genres: shape.genres.exactOptional(),
+})
+
+export type MovieUpdate = z.infer<typeof MovieUpdateSchema>;
